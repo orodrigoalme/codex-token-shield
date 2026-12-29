@@ -1,5 +1,7 @@
 # Codex Token Shield
 
+**Idiomas:** **Português** · [English](README.en.md)
+
 Kit portátil de configuração, subagentes, perfis e hooks para reduzir o desperdício de tokens no **Codex CLI** sem comprometer a qualidade de planejamento e revisão.
 
 ## O que este kit resolve
