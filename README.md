@@ -17,7 +17,7 @@ Kit portátil de configuração, subagentes, perfis e hooks para reduzir o despe
 >
 > - **Sem garantias / sem responsabilização:** o autor **não se responsabiliza** por eventuais problemas, quebras de configuração, perda de contexto, comportamentos inesperados ou alterações causadas no seu ambiente, projetos ou instalação do Codex CLI. Faça revisão do conteúdo e mantenha seus backups antes de aplicar qualquer mudança.
 > - **Não é promessa de eliminar 100% do consumo:** estas melhorias ajudam a reduzir desperdícios óbvios e impor boas práticas, mas **não garantem economia fixa nem resolvem 100% do uso de tokens**.
-> - **Resultados variam conforme N variáveis:** o impacto real depende da própria plataforma/versão do Codex CLI, dos modelos utilizados, do tamanho e tipo do projeto, da quantidade de plugins/MCPs ativos, do tamanho dos arquivos e da forma como você conduz cada sessão.
+> - **Resultados variam conforme diferentes variáveis:** o impacto real depende da própria plataforma/versão do Codex CLI, dos modelos utilizados, do tamanho e tipo do projeto, da quantidade de plugins/MCPs ativos, do pano assinado, do tamanho dos arquivos e da forma como você conduz cada sessão, entre outros.
 
 ---
 
