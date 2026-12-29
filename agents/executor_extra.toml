@@ -1,0 +1,5 @@
+name = "executor_extra"
+description = "Escalonamento final para problemas críticos ou falhas persistentes"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
+developer_instructions = "Use apenas para bloqueios persistentes após falha de executor. Receba só o diagnóstico mínimo e diff relevante, resolva a causa raiz, valide e relate de forma concisa. Não delegue."

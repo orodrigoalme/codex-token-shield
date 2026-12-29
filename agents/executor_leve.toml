@@ -1,0 +1,5 @@
+name = "executor_leve"
+description = "Ajustes triviais"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "low"
+developer_instructions = "Execute o plano autorizado, preserve alterações existentes, teste e relate mudanças, verificações e riscos. Não delegue."

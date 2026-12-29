@@ -1,0 +1,22 @@
+# Otimizações de contexto e saída para Codex CLI
+# Mescle estas chaves no topo do seu ~/.codex/config.toml (antes das seções [table]).
+
+tool_output_token_limit = 6000
+model_auto_compact_token_limit = 80000
+compact_prompt = """
+Resuma a sessão preservando apenas:
+1. Objetivo atual, restrições e invariantes técnicos.
+2. Caminhos exatos de arquivos alterados e decisões arquiteturais.
+3. Erros abertos, causa raiz e testes pendentes.
+Descarte logs brutos, tentativas descartadas e leituras já concluídas.
+"""
+
+# Dica 1 — Plugins não-coding:
+# Se você só usa o Codex para código, considere desabilitar plugins que não utiliza
+# (ex.: browser, computer-use, office/documentos) em [plugins."<nome>@..."] com `enabled = false`
+# para reduzir descrições de ferramentas carregadas no contexto inicial.
+
+# Dica 2 — Se você utiliza o MCP `node_repl`:
+# Dentro de [mcp_servers.node_repl.env], defina:
+# NODE_REPL_LAZY_TRUSTED_WORKER = "1"
+# Isso evita inicializar o worker em background antes do primeiro uso real.

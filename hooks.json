@@ -1,0 +1,35 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "shell|Bash|exec_command|exec",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__PYTHON__ \"__CODEX_HOME__/scripts/codex_token_guard.py\" pre-tool"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__PYTHON__ \"__CODEX_HOME__/scripts/codex_token_guard.py\" subagent-stop"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__PYTHON__ \"__CODEX_HOME__/scripts/codex_token_guard.py\" pre-compact"
+          }
+        ]
+      }
+    ]
+  }
+}

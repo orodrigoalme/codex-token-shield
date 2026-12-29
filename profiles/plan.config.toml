@@ -1,0 +1,5 @@
+# Perfil de planejamento cirúrgico (Heavy Planner, janela enxuta)
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
+tool_output_token_limit = 4000
+model_auto_compact_token_limit = 60000
