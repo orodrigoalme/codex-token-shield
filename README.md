@@ -11,6 +11,16 @@ Kit portátil de configuração, subagentes, perfis e hooks para reduzir o despe
 
 ---
 
+## Aviso de responsabilidade e expectativas
+
+> **Leia antes de aplicar:** este repositório é compartilhado **"no estado em que se encontra" (as is)**, apenas como referência e ponto de partida.
+>
+> - **Sem garantias / sem responsabilização:** o autor **não se responsabiliza** por eventuais problemas, quebras de configuração, perda de contexto, comportamentos inesperados ou alterações causadas no seu ambiente, projetos ou instalação do Codex CLI. Faça revisão do conteúdo e mantenha seus backups antes de aplicar qualquer mudança.
+> - **Não é promessa de eliminar 100% do consumo:** estas melhorias ajudam a reduzir desperdícios óbvios e impor boas práticas, mas **não garantem economia fixa nem resolvem 100% do uso de tokens**.
+> - **Resultados variam conforme N variáveis:** o impacto real depende da própria plataforma/versão do Codex CLI, dos modelos utilizados, do tamanho e tipo do projeto, da quantidade de plugins/MCPs ativos, do tamanho dos arquivos e da forma como você conduz cada sessão.
+
+---
+
 ## Como instalar
 
 ### Opção 1: Instalador Auto-Adaptativo via `PROMPT.md` (Recomendado)
@@ -63,6 +73,75 @@ python ~/.codex/scripts/skeleton.py caminho/do/arquivo.py
 
 Os arquivos em `agents/` e `profiles/` usam os nomes de modelo padrão deste kit (`gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.3-astra`).  
 Se o seu plano ou conta utilizar outros identificadores de modelo, ajuste o campo `model` nos arquivos `.toml` em `~/.codex/agents/` e `~/.codex/*.config.toml` (ou use a Opção 1 com `PROMPT.md` para adaptar automaticamente).
+
+---
+
+## Como cada arquivo funciona
+
+Explicação direta sobre **o que é**, **por que existe**, **como funciona** e **qual resultado traz** cada peça do kit:
+
+### 1. `config.snippet.toml`
+- **O que é:** um trecho curto com chaves de configuração para mesclar no topo do seu `~/.codex/config.toml`.
+- **Por que existe:** porque o comportamento padrão do Codex permite saídas muito grandes de ferramentas e só compacta o histórico quando a janela já está quase cheia.
+- **Como funciona:** define um teto por saída (`tool_output_token_limit = 6000`), antecipa a compactação (`model_auto_compact_token_limit = 80000`) e substitui o prompt de compactação (`compact_prompt`) por um resumo objetivo. Também orienta a desligar plugins não usados em código e ativar lazy worker no `node_repl` (se presente).
+- **Resultado esperado:** menos risco de uma única saída estourar o contexto e janelas menores ao longo de sessões longas.
+
+### 2. `AGENTS.md`
+- **O que é:** o arquivo global de instruções lido pelo Codex em `~/.codex/AGENTS.md`.
+- **Por que existe:** sem regras objetivas, o modelo tende a executar leituras grandes na thread principal, repetir tentativas do mesmo erro e ignorar a separação entre leitura e execução.
+- **Como funciona:** define limites numéricos (40–60 linhas por comando, `skeleton.py` antes de ler arquivos >200 linhas, resumos de subagentes ≤25 linhas), regra de *fail-fast* (após 2 falhas, escalar passando só o diagnóstico mínimo) e a lista exata de subagentes disponíveis.
+- **Resultado esperado:** delegação mais consistente e menor despejo de texto bruto na conversa principal.
+
+### 3. `hooks.json`
+- **O que é:** o arquivo de registro de hooks nativos do Codex CLI (template com placeholders `__PYTHON__` e `__CODEX_HOME__`, preenchidos na instalação).
+- **Por que existe:** instruções em texto (`AGENTS.md`) dependem da disciplina do modelo; hooks rodam **fora do LLM** e adicionam uma camada real de proteção.
+- **Como funciona:** conecta os eventos `PreToolUse` (antes de executar comandos de shell), `SubagentStop` (ao encerrar um subagente) e `PreCompact` (antes de compactar o contexto) ao script `codex_token_guard.py`.
+- **Resultado esperado:** interceptação automática de comandos verbosos/leituras inteiras e auditoria local de compactações e retornos de subagentes.
+
+### 4. `scripts/codex_token_guard.py`
+- **O que é:** um script Python leve e *fail-open* executado pelos hooks.
+- **Por que existe:** para transformar as regras de economia em verificação prática sem travar seu trabalho caso algo inesperado aconteça.
+- **Como funciona:**
+  - No `PreToolUse`, libera comandos já filtrados (`-TotalCount`, `Select-Object`, `skeleton.py`, `head`, `tail`, `pytest -q`, etc.), bloqueia (`exit 2`) leituras irrestritas (`Get-Content` / `type` / `cat`) em arquivos com mais de 200 linhas indicando o uso de `skeleton.py`, e emite dica (`systemMessage`) em comandos verbosos (`pytest`, `npm test`, `git diff` sem filtro).
+  - No `SubagentStop` e `PreCompact`, grava apenas timestamp e tamanho do payload em `$CODEX_HOME/tmp/`.
+  - Em qualquer JSON inválido ou exceção interna, retorna `exit 0` (*fail-open*).
+- **Resultado esperado:** redução de dumps acidentais de arquivos grandes no histórico e visibilidade básica sobre eventos de compactação e subagentes.
+
+### 5. `scripts/skeleton.py`
+- **O que é:** um extrator estrutural de código em Python (embutido no repositório, sem dependências externas).
+- **Por que existe:** ler um arquivo inteiro de 300–1000 linhas só para encontrar onde fica uma função gasta muito mais tokens do que o necessário.
+- **Como funciona:** usa AST nativo para Python e expressões regulares para TypeScript/JavaScript, Go, Rust, C#, Java e SQL, retornando apenas assinaturas (classes, funções, métodos, rotas) com os números de linha exatos (`[L10-L45]`).
+- **Resultado esperado:** permite ao modelo mapear arquivos grandes gastando uma fração dos tokens e depois ler somente o trecho exato necessário.
+
+### 6. `agents/*.toml` (7 subagentes)
+- **O que é:** perfis individuais de subagentes instalados em `~/.codex/agents/`.
+- **Por que existe:** para evitar usar o mesmo modelo e esforço alto tanto em buscas simples quanto em problemas arquiteturais complexos.
+- **Como funciona:** cria uma escada clara:
+  - **Consulta:** `leitor_leve` (`low`), `leitor` (`medium`), `leitor_alto` (`high`) — somente leitura, sem editar arquivos.
+  - **Execução:** `executor_leve` (`low`), `executor_medio` (`medium`), `executor` (`high`).
+  - **Escalonamento final:** `executor_extra` (`high`) — apenas após falhas persistentes ou ambiguidade crítica.
+- **Resultado esperado:** melhor distribuição de custo e esforço por tipo de tarefa.
+
+### 7. `profiles/*.config.toml` (`plan`, `build`, `review`)
+- **O que é:** 3 arquivos de perfil standalone instalados na raiz de `~/.codex/` e ativados com `codex --profile <nome>`.
+- **Por que existe:** para separar os momentos em que vale usar modelo pesado/raciocínio alto dos momentos de execução rotineira.
+- **Como funciona:**
+  - `plan.config.toml`: foco em planejamento com saída limitada (`4000`) e compactação curta (`60000`).
+  - `build.config.toml`: foco em implementação econômica (`6000` / `80000`).
+  - `review.config.toml`: foco em revisão final de diff (`6000` / `60000`).
+- **Resultado esperado:** mais qualidade do modelo pesado onde ele faz diferença (planejar e revisar) sem carregar esse custo no loop inteiro.
+
+### 8. `PROMPT.md`
+- **O que é:** um prompt auto-adaptativo pronto para colar no próprio Codex.
+- **Por que existe:** cada pessoa tem um sistema operacional, versão do Codex, modelos disponíveis e `config.toml` diferente — copiar arquivos às cegas facilmente causa erro.
+- **Como funciona:** instrui o Codex a diagnosticar o ambiente local, criar backups `.bak`, perguntar/adaptar os nomes de modelo, fazer merge não-destrutivo do `config.toml`, renderizar `hooks.json` e validar tudo no final.
+- **Resultado esperado:** instalação assistida com menor risco de conflito na sua configuração atual.
+
+### 9. `install.ps1` e `install.sh`
+- **O que é:** scripts de instalação local para Windows (PowerShell) e macOS/Linux (Bash).
+- **Por que existe:** para quem prefere instalar sem depender do agente para copiar arquivos.
+- **Como funciona:** respeita `$CODEX_HOME` (padrão `~/.codex`), cria backups `.bak` (com timestamp se já existir), copia `AGENTS.md`, `agents/`, `profiles/` e `scripts/`, gera `hooks.json` com os caminhos reais da máquina e **não sobrescreve** o `config.toml` existente (deixando o merge de `config.snippet.toml` sob seu controle).
+- **Resultado esperado:** instalação repetível, transparente e reversível.
 
 ---
 
